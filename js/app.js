@@ -1,0 +1,215 @@
+import {evaluateBadge,LEVEL_LABEL,precisionBadge,fieldBadge,militaryRapidBadge,evaluatePointsField} from "./markeskollen.js";
+import {XlsxZip,children,first,descendants,parseXML,colNum,resolvePart,getCellValue,setCell,addColumnWidth,extendRange} from "./xlsx.js";
+
+const $=id=>document.getElementById(id);
+const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const aliases={
+  discipline:["gren","tavlingsform","disciplin"],
+  group:["grupp","vapengrupp","vgrp","vpgr"],
+  competition:["tavling","tavlingsnamn"],
+  date:["datum","tavlingsdatum"],
+  score:["poang","totalpoang"],
+  field:["faltresultat","faltpoang","traffar","resultatfalt"],
+  series:["antalserier","serier"],
+  stations:["antalstationer","stationer"],
+  max:["maxpoang","maximalpoang","maximalmojligpoang","maximaltmojligpoang","maxfaltpoang","maximalfaltpoang"],
+  highest:["hogstafordring","hogstauppfylldafordring"],
+  note:["anmarkning","notering","anteckning"],
+};
+let current=null,loadToken=0;
+function toInt(value,allowP=false){
+  const n=String(value??"").trim();
+  if(!(allowP?/^\d+\s*p?$/i.test(n):/^\d+$/.test(n)))return null;
+  const x=Number(n.replace(/\s*p$/i,""));
+  return Number.isSafeInteger(x)?x:null;
+}
+function discipline(v){
+  const d=norm(v);
+  if(["precision","prec","precisionsskytte"].includes(d))return "precision";
+  if(["milsnabb","militarsnabbmatch","militarsnabb"].includes(d))return "rapid";
+  if(["falt","vanligfalt","faltskytte","nationellfalt"].includes(d))return "field";
+  if(["poangfalt","poangfaltskytte"].includes(d))return "points";
+  return "";
+}
+const bad=reason=>({label:"Kan inte bedömas",level:"unknown",reason});
+export function scoreResult(row){
+  const type=row.type,group=row.group.toUpperCase().trim();
+  if(!type)return bad("Okänd gren");
+  if(!["A","B","C","R"].includes(group))return bad("Vapengrupp saknas eller stöds inte");
+  if(/avbrut|vapenfel|oklart om alla genomf/i.test(row.note))return bad("Avbruten eller oklar omfattning");
+  try{
+    let result,s;
+    if(type==="precision"){
+      s=toInt(row.score);const count=toInt(row.series);
+      if(s===null||count===null)return bad("Totalpoäng eller antal serier saknas");
+      if(s>count*50)return bad("Poängen är högre än möjlig totalpoäng");
+      result=evaluateBadge(precisionBadge,{weaponGroup:group,seriesCount:count,score:s});
+    }else if(type==="rapid"){
+      s=toInt(row.score);
+      if(s===null||s>600)return bad("Totalpoängen saknas eller är ogiltig");
+      result=evaluateBadge(militaryRapidBadge,{weaponGroup:group,seriesCount:1,score:s});
+    }else if(type==="field"){
+      const a=String(row.field).trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+      s=a?toInt(a[1]):toInt(row.field);
+      const count=toInt(row.stations);
+      if(s===null||count===null)return bad("Träffar eller antal stationer saknas");
+      if(s>count*6)return bad("Träffarna är fler än möjlig omfattning");
+      result=evaluateBadge(fieldBadge,{weaponGroup:group,seriesCount:count,score:s});
+    }else{
+      s=toInt(row.field||row.score,true);
+      const max=toInt(row.max);
+      if(s===null)return bad("Poängfältsresultat saknas");
+      if(max===null||max<=0)return bad("Maxpoäng saknas");
+      result=evaluatePointsField(group,s,max);
+    }
+    return {label:LEVEL_LABEL[result.level],level:result.level,reason:""};
+  }catch(e){return bad(e.message||"Ogiltigt resultat");}
+}
+function cellMap(row,strings){
+  const cells=new Map();for(const c of children(row,"c"))cells.set(colNum(c.getAttribute("r")),getCellValue(c,strings));return cells;
+}
+function headerMap(cells){
+  const map={};
+  for(const [col,txt] of cells.entries()){
+    const normalized=norm(txt);if(!normalized)continue;
+    for(const [key,accepted] of Object.entries(aliases))if(!map[key]&&accepted.includes(normalized))map[key]=col;
+  }
+  return map;
+}
+function formatDate(raw,date1904){
+  const value=String(raw??"");
+  if(/^\d{4,5}(\.\d+)?$/.test(value)){const n=Number(value);if(n>10000&&n<100000){const d=new Date(Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:30)+n*86400000);return d.toISOString().slice(0,10);}}
+  return value;
+}
+export async function loadBook(file){
+  if(file.size>35*1024*1024)throw Error("Välj en Excel-fil som är mindre än 35 MB.");
+  if(!/\.xlsx$/i.test(file.name))throw Error("Välj en Excel-fil i .xlsx-format.");
+  const zip=new XlsxZip(await file.arrayBuffer());
+  const workbook=parseXML(await zip.text("xl/workbook.xml")), rels=parseXML(await zip.text("xl/_rels/workbook.xml.rels"));
+  const stringRel=descendants(rels,"Relationship").find(e=>e.getAttribute("Type")?.endsWith("/sharedStrings"));
+  let strings=[];
+  if(stringRel){const sd=parseXML(await zip.text(resolvePart("xl/workbook.xml",stringRel.getAttribute("Target"))));strings=descendants(sd,"si").map(si=>descendants(si,"t").map(t=>t.textContent).join(""));}
+  const relation=new Map(descendants(rels,"Relationship").filter(e=>e.getAttribute("TargetMode")!=="External").map(e=>[e.getAttribute("Id"),e.getAttribute("Target")]));
+  const date1904=["1","true"].includes(first(workbook.documentElement,"workbookPr")?.getAttribute("date1904"));
+  const sheets=[];
+  for(const ws of descendants(workbook,"sheet")){
+    const id=Array.from(ws.attributes).find(a=>a.localName==="id")?.value;
+    if(!relation.has(id))continue;
+    const path=resolvePart("xl/workbook.xml",relation.get(id));
+    const xml=parseXML(await zip.text(path));
+    const rows=children(first(xml.documentElement,"sheetData"),"row");
+    let header=null,map=null;
+    for(const row of rows.slice(0,60)){
+      const m=headerMap(cellMap(row,strings));
+      if(m.discipline&&m.group&&(m.score||m.field)){header=row;map=m;break;}
+    }
+    if(!header)continue;
+    const headerNumber=Number(header.getAttribute("r"));
+    const headerCells=cellMap(header,strings);
+    let lastCol=0;
+    for(const r of rows)for(const c of children(r,"c"))if(getCellValue(c,strings)!==""||first(c,"f"))lastCol=Math.max(lastCol,colNum(c.getAttribute("r")));
+    const headerStyle=children(header,"c").find(c=>colNum(c.getAttribute("r"))===map.group)?.getAttribute("s")??null;
+    const data=[];
+    for(const row of rows){
+      const number=Number(row.getAttribute("r"));if(number<=headerNumber)continue;
+      const cells=cellMap(row,strings),get=k=>String(cells.get(map[k])??"");
+      if(!get("discipline").trim()&&!get("group").trim())continue;
+      const type=discipline(get("discipline"));
+      if(!type&&!get("competition").trim()&&!get("group").trim())continue;
+      const item={row,number,type,discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),note:get("note")};
+      item.result=scoreResult(item);data.push(item);
+    }
+    if(data.length){
+      if(lastCol>=16384)throw Error("Inga fler Excel-kolumner får plats.");
+      sheets.push({name:ws.getAttribute("name"),path,xml,header,headerNumber,headerStyle,map,lastCol,data});
+    }
+  }
+  if(!sheets.length)throw Error("Inga resultatblad hittades. Rubrikraden behöver Gren, Grupp/Vapengrupp och Poäng eller Fältresultat.");
+  return {file,zip,sheets,rows:sheets.flatMap(s=>s.data.map(row=>({...row,sheet:s})))};
+}
+const labels={ingen:"Ingen nivå",brons:"Brons",silver:"Silver",guld:"Guld",unknown:"Kan inte bedömas"};
+function text(tag,value,className=""){const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;return el;}
+function updateSummary(){
+  const counts={ingen:0,brons:0,silver:0,guld:0,unknown:0};
+  for(const s of current.sheets)for(const r of s.data)counts[r.result.level]++;
+  $("total").textContent=String(Object.values(counts).reduce((a,b)=>a+b,0));
+  $("summary").replaceChildren(...Object.entries(counts).map(([k,v])=>{const box=text("div","", "stat");box.append(text("strong",String(v),"number "+k),text("span",labels[k]));return box;}));
+  $("missing").textContent=counts.unknown?counts.unknown+" resultat kan inte bedömas med nuvarande uppgifter.":"Alla resultat kan bedömas.";
+}
+function draw(){
+  $("results").hidden=false;
+  $("filename").textContent=current.file.name;
+  $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
+  const table=$("rows");table.replaceChildren();
+  for(const sheet of current.sheets){
+    for(const r of sheet.data){
+      const tr=document.createElement("tr");tr.dataset.row=r.number;
+      const result=r.field||r.score;
+      for(const value of [r.date,r.competition,r.discipline,r.group,result,r.series||r.stations||"–"]){tr.append(text("td",value));}
+      const maxCell=document.createElement("td");
+      if(r.type==="points"){
+        const inp=document.createElement("input");inp.type="number";inp.min="1";inp.step="1";inp.inputMode="numeric";inp.placeholder="Saknas";inp.value=r.max;inp.setAttribute("aria-label","Maxpoäng "+r.competition+" "+r.group);
+        maxCell.append(inp);
+        inp.addEventListener("input",()=>{r.max=inp.value;r.result=scoreResult(r);updateRow(tr,r);updateSummary();});
+      }else maxCell.textContent="–";
+      tr.append(maxCell,text("td","","outcome"),text("td","","reason"));
+      updateRow(tr,r);table.append(tr);
+    }
+  }
+  updateSummary();
+}
+function updateRow(tr,r){
+  const cell=tr.querySelector(".outcome");cell.replaceChildren(text("span",r.result.label,"pill "+r.result.level));
+  tr.querySelector(".reason").textContent=r.result.reason;
+}
+async function select(file){
+  if(!file)return;
+  const token=++loadToken;current=null;$("results").hidden=true;$("export").disabled=true;
+  $("status").textContent="Läser kalkylbladet…";$("status").className="status";
+  try{const book=await loadBook(file);if(token!==loadToken)return;current=book;draw();$("status").textContent="Filen har lästs in lokalt."; $("export").disabled=false;}
+  catch(e){if(token!==loadToken)return;$("status").textContent=e.message||"Kunde inte läsa filen.";$("status").className="status error";}
+}
+export function buildBook(book){
+    for(const sheet of book.sheets){
+      const {xml,header,headerStyle,map,data,headerNumber,path}=sheet;
+      let col=sheet.lastCol;
+      const hasPoints=data.some(r=>r.type==="points");
+      const maxCol=map.max||(hasPoints?++col:0);
+      const highestCol=map.highest||++col;
+      if(col>16384)throw Error("För många Excel-kolumner.");
+      if(maxCol&&!map.max){setCell(xml,header,maxCol,"Maxpoäng",headerStyle);addColumnWidth(xml,maxCol,16);}
+      if(!map.highest){setCell(xml,header,highestCol,"Högsta fordring",headerStyle);addColumnWidth(xml,highestCol,25);}
+      for(const r of data){
+        const groupCell=children(r.row,"c").find(c=>colNum(c.getAttribute("r"))===map.group);
+        const style=groupCell?.getAttribute("s")??null;
+        if(maxCol&&r.type==="points"){
+          const m=toInt(r.max);
+          setCell(xml,r.row,maxCol,m!==null&&m>0?m:"",style);
+        }
+        setCell(xml,r.row,highestCol,r.result.label,style);
+      }
+      const lastRow=Math.max(...data.map(r=>r.number));
+      extendRange(xml,"autoFilter",headerNumber,col,lastRow);
+      extendRange(xml,"dimension",headerNumber,col,lastRow);
+      book.zip.replace(path,new XMLSerializer().serializeToString(xml));
+      sheet.lastCol=col;sheet.map.highest=highestCol;if(maxCol)sheet.map.max=maxCol;
+    }
+    return book.zip.blob();
+}
+function exportBook(){
+  if(!current)return;
+  try{
+    const url=URL.createObjectURL(buildBook(current)),a=document.createElement("a");
+    a.href=url;a.download=current.file.name.replace(/\.xlsx$/i,"").replace(/_fordringar$/i,"")+"_fordringar.xlsx";
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    $("status").textContent="Kompletterad Excel-fil skapad.";$("status").className="status";
+  }catch(e){$("status").textContent=e.message||"Kunde inte skapa filen.";$("status").className="status error";}
+}
+if(typeof document!=="undefined"){
+$("file").addEventListener("change",e=>select(e.target.files[0]));
+$("export").addEventListener("click",exportBook);
+const drop=$("drop");drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
+drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
+drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("drag");select(e.dataTransfer.files[0]);});
+
+}
