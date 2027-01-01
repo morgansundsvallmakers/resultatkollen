@@ -35,7 +35,8 @@ function discipline(v){
 }
 const bad=reason=>({label:"Kan inte bedömas",level:"unknown",reason});
 export function scoreResult(row){
-  const type=row.type,group=row.group.toUpperCase().trim();
+  const type=row.type,originalGroup=row.group.toUpperCase().trim();
+  const group=originalGroup==="AO"?"A":originalGroup;
   if(!type)return bad("Okänd gren");
   if(!["A","B","C","R"].includes(group))return bad("Vapengrupp saknas eller stöds inte");
   if(/avbrut|vapenfel|oklart om alla genomf/i.test(row.note))return bad("Avbruten eller oklar omfattning");
