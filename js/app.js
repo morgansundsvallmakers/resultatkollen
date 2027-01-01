@@ -142,27 +142,79 @@ export function filterValue(r,key){
   }
 }
 export function matchesFilters(r,filters){
-  return Object.entries(filters).every(([key,value])=>!value||"v:"+filterValue(r,key)===value);
+  return Object.entries(filters).every(([key,values])=>{
+    const value="v:"+filterValue(r,key);
+    return Array.isArray(values)?(!values.length||values.includes(value)):(!values||values===value);
+  });
 }
-const filterControls=()=>Array.from(document.querySelectorAll("select[data-filter]"));
+const filterWidgets=[];
+const filterControls=()=>filterWidgets;
+function positionFilter(widget){
+  const rect=widget.button.getBoundingClientRect(),gap=6,edge=12;
+  const width=Math.min(300,window.innerWidth-2*edge);
+  const below=window.innerHeight-rect.bottom-gap-edge,above=rect.top-gap-edge;
+  const bottom=below<190&&above>below;
+  const room=Math.max(80,bottom?above:below);
+  Object.assign(widget.menu.style,{width:width+"px",left:Math.max(edge,Math.min(rect.left,window.innerWidth-width-edge))+"px",top:bottom?"auto":rect.bottom+gap+"px",bottom:bottom?window.innerHeight-rect.top+gap+"px":"auto",maxHeight:Math.min(350,room)+"px"});
+}
+function initFilters(){
+  for(const select of document.querySelectorAll("select[data-filter]")){
+    const key=select.dataset.filter,label=select.getAttribute("aria-label");
+    const button=document.createElement("button");button.type="button";button.className="filter-trigger";
+    button.setAttribute("aria-label",label+" (Alla)");button.setAttribute("aria-expanded","false");
+    const menu=document.createElement("div");menu.className="filter-menu";menu.setAttribute("popover","auto");
+    menu.setAttribute("role","group");menu.setAttribute("aria-label",label);
+    const reset=document.createElement("button");reset.type="button";reset.className="filter-reset";reset.textContent="Alla (rensa val)";
+    const options=document.createElement("div");options.className="filter-options";
+    menu.append(reset,options);document.body.append(menu);select.replaceWith(button);
+    const widget={key,label,button,menu,reset,options,selected:new Set()};
+    filterWidgets.push(widget);
+    button.popoverTargetElement=menu;
+    menu.addEventListener("beforetoggle",e=>{
+      const open=e.newState==="open";
+      button.setAttribute("aria-expanded",String(open));
+      if(open)positionFilter(widget);
+    });
+    reset.addEventListener("click",()=>{widget.selected.clear();syncFilter(widget);applyFilters();menu.hidePopover();button.focus();});
+    options.addEventListener("change",e=>{
+      if(!e.target.matches("input[type=checkbox]"))return;
+      if(e.target.checked)widget.selected.add(e.target.value);else widget.selected.delete(e.target.value);
+      syncFilter(widget);applyFilters();
+    });
+  }
+  window.addEventListener("resize",()=>{for(const w of filterWidgets)if(w.menu.matches(":popover-open"))positionFilter(w);});
+  document.addEventListener("scroll",e=>{for(const w of filterWidgets)if(w.menu.matches(":popover-open")&&!w.menu.contains(e.target)){const r=w.button.getBoundingClientRect();if(r.bottom<0||r.top>window.innerHeight)w.menu.hidePopover();else positionFilter(w);}},true);
+}
+function syncFilter(widget){
+  const n=widget.selected.size;
+  const label=n===0?"Alla":n===1?([...widget.selected][0].slice(2)||"(Tomt)"):n+" valda";
+  widget.button.textContent=label;
+  widget.button.title=label;
+  widget.button.setAttribute("aria-label",widget.label+" ("+label+")");
+  widget.button.classList.toggle("filtered",n>0);
+  widget.reset.disabled=n===0;
+  for(const input of widget.options.querySelectorAll("input"))input.checked=widget.selected.has(input.value);
+}
 function refreshFilterOptions(reset=false){
-  for(const select of filterControls()){
-    const key=select.dataset.filter,selected=reset?"":select.value;
+  for(const widget of filterControls()){
+    const {key,selected,options}=widget;
+    if(reset){selected.clear();if(widget.menu.matches(":popover-open"))widget.menu.hidePopover();}
     const values=[...new Set(rowViews.map(({row})=>filterValue(row,key)))];
-    if(selected.startsWith("v:")&&!values.includes(selected.slice(2)))values.push(selected.slice(2));
+    for(const value of selected)if(!values.includes(value.slice(2)))values.push(value.slice(2));
     values.sort((a,b)=>a.localeCompare(b,"sv",{numeric:true,sensitivity:"base"}));
-    const all=document.createElement("option");all.value="";all.textContent="Alla";
-    const options=values.map(value=>{const option=document.createElement("option");option.value="v:"+value;option.textContent=value||"(Tomt)";return option;});
-    select.replaceChildren(all,...options);select.value=selected;
-    select.classList.toggle("filtered",Boolean(select.value));
+    options.replaceChildren(...values.map(value=>{
+      const label=document.createElement("label"),input=document.createElement("input");
+      input.type="checkbox";input.value="v:"+value;input.checked=selected.has(input.value);
+      label.append(input,document.createTextNode(value||"(Tomt)"));return label;
+    }));
+    syncFilter(widget);
   }
 }
 function applyFilters(){
   const controls=filterControls();
-  const filters=Object.fromEntries(controls.map(s=>[s.dataset.filter,s.value]));
+  const filters=Object.fromEntries(controls.map(w=>[w.key,[...w.selected]]));
   for(const {row,tr} of rowViews)tr.hidden=!matchesFilters(row,filters);
-  for(const s of controls)s.classList.toggle("filtered",Boolean(s.value));
-  if($("clearFilters"))$("clearFilters").disabled=!controls.some(s=>s.value);
+  if($("clearFilters"))$("clearFilters").disabled=!controls.some(w=>w.selected.size);
   updateSummary();
 }
 function updateSummary(){
@@ -251,7 +303,7 @@ function exportBook(){
 if(typeof document!=="undefined"){
 $("file").addEventListener("change",e=>select(e.target.files[0]));
 $("export").addEventListener("click",exportBook);
-for(const select of filterControls())select.addEventListener("change",applyFilters);
+initFilters();
 $("clearFilters")?.addEventListener("click",()=>{refreshFilterOptions(true);applyFilters();});
 const drop=$("drop");drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
 drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
