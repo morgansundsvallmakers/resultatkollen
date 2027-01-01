@@ -1,4 +1,4 @@
-import {evaluateBadge,LEVEL_LABEL,precisionBadge,fieldBadge,militaryRapidBadge,evaluatePointsField} from "./markeskollen.js";
+import {evaluateBadge,LEVEL_LABEL,precisionBadge,fieldBadge,militaryRapidBadge,evaluatePointsField} from "./markeskollen.js?v=precision8";
 import {XlsxZip,children,first,descendants,parseXML,colNum,resolvePart,getCellValue,setCell,addColumnWidth,extendRange} from "./xlsx.js";
 
 const $=id=>document.getElementById(id);
@@ -13,6 +13,8 @@ const aliases={
   score:["poang","totalpoang"],
   field:["faltresultat","faltpoang","traffar","resultatfalt"],
   series:["antalserier","serier"],
+  badgeScore:["markesgrundandepoang"],
+  badgeSeries:["markesgrundandeantalserier","markesgrundandeserier"],
   stations:["antalstationer","stationer"],
   max:["maxpoang","maximalpoang","maximalmojligpoang","maximaltmojligpoang","maxfaltpoang","maximalfaltpoang"],
   medal:["standardmedalj","standardmedaljer","standardmedaljniva","stdmedalj","stdmed"],
@@ -45,10 +47,17 @@ export function scoreResult(row){
   try{
     let result,s;
     if(type==="precision"){
-      s=toInt(row.score);const count=toInt(row.series);
-      if(s===null||count===null)return bad("Totalpoäng eller antal serier saknas");
-      if(s>count*50)return bad("Poängen är högre än möjlig totalpoäng");
+      const override=String(row.badgeScore??"").trim()!==""||String(row.badgeSeries??"").trim()!=="";
+      s=toInt(override?row.badgeScore:row.score);
+      const count=toInt(override?row.badgeSeries:row.series);
+      if(s===null||count===null||count<=0)return bad(override?"Märkesgrundande poäng eller antal serier saknas eller är ogiltigt":"Totalpoäng eller antal serier saknas");
+      if(s>count*50)return bad("Poängen är högre än möjlig poäng för antal serier");
+      if(override){
+        const total=toInt(row.score), totalCount=toInt(row.series);
+        if((total!==null&&s>total)||(totalCount!==null&&count>totalCount))return bad("Märkesgrundande delresultat överstiger totalresultatet");
+      }
       result=evaluateBadge(precisionBadge,{weaponGroup:group,seriesCount:count,score:s});
+      if(override)return {label:LEVEL_LABEL[result.level],level:result.level,reason:"Märkesgrundande: "+s+" p / "+count+" serier"};
     }else if(type==="rapid"){
       s=toInt(row.score);
       if(s===null||s>600)return bad("Totalpoängen saknas eller är ogiltig");
@@ -121,7 +130,7 @@ export async function loadBook(file){
       if(!get("discipline").trim()&&!get("group").trim())continue;
       const type=discipline(get("discipline"));
       if(!type&&!get("competition").trim()&&!get("group").trim())continue;
-      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),district:get("district").trim(),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),medal:get("medal").trim(),note:get("note")};
+      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),district:get("district").trim(),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),badgeScore:get("badgeScore"),badgeSeries:get("badgeSeries"),stations:get("stations"),max:get("max"),medal:get("medal").trim(),note:get("note")};
       item.result=scoreResult(item);data.push(item);
     }
     if(data.length){
@@ -138,6 +147,8 @@ export function filterValue(r,key){
   switch(key){
     case "result":return r.field||r.score;
     case "scope":return r.series||r.stations||"–";
+    case "badgeScore":return String(r.badgeScore??"").trim()||"–";
+    case "badgeSeries":return String(r.badgeSeries??"").trim()||"–";
     case "max":return r.type==="points"?(r.max||"Saknas"):"–";
     case "level":return r.result.label;
     case "reason":return r.result.reason||"";
@@ -152,7 +163,7 @@ export function matchesFilters(r,filters){
 }
 const columns=[
   ["name","Namn"],["date","Datum"],["competition","Tävling"],["district","Arrangörskrets"],["discipline","Gren"],
-  ["group","Grupp"],["result","Resultat"],["scope","Serier/stationer"],["max","Maxpoäng"],
+  ["group","Grupp"],["result","Resultat"],["scope","Serier/stationer"],["badgeScore","Märkesgrundande poäng"],["badgeSeries","Märkesgrundande antal serier"],["max","Maxpoäng"],
   ["medal","Standardmedalj"],["level","Högsta fordring"],["reason","Bedömningsnotering"]
 ];
 const sortCollator=new Intl.Collator("sv",{numeric:true,sensitivity:"base"});
@@ -166,7 +177,7 @@ function sortParts(row,key){
     const rank=sortLevels[norm(value)];
     return [rank??value];
   }
-  if(["result","scope","max"].includes(key)){
+  if(["result","scope","max","badgeScore","badgeSeries"].includes(key)){
     const match=value.match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*p?$/i);
     if(match)return [Number(match[1].replace(",",".")),Number(match[2]||0)];
   }
@@ -225,8 +236,8 @@ function applySort(){
 }
 
 const hiddenColumns=new Set();
-let hasNames=false,hasDistricts=false;
-const columnAvailable=key=>key==="name"?hasNames:key==="district"?hasDistricts:true;
+let hasNames=false,hasDistricts=false,hasBadgeScore=false,hasBadgeSeries=false;
+const columnAvailable=key=>key==="name"?hasNames:key==="district"?hasDistricts:key==="badgeScore"?hasBadgeScore:key==="badgeSeries"?hasBadgeSeries:true;
 const columnVisible=key=>columnAvailable(key)&&!hiddenColumns.has(key);
 function tagColumns(row){
   Array.from(row.cells).forEach((cell,i)=>{if(columns[i])cell.dataset.column=columns[i][0];});
@@ -352,12 +363,14 @@ function draw(){
   const table=$("rows");table.replaceChildren();rowViews=[];sortState={key:null,direction:1};
   hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
   hasDistricts=current.sheets.some(s=>Boolean(s.map.district));
+  hasBadgeScore=current.sheets.some(s=>Boolean(s.map.badgeScore));
+  hasBadgeSeries=current.sheets.some(s=>Boolean(s.map.badgeSeries));
   for(const sheet of current.sheets){
     for(const r of sheet.data){
       const tr=document.createElement("tr");tr.dataset.row=r.number;
       const nameCell=text("td",r.name);nameCell.hidden=!hasNames;tr.append(nameCell);
       const result=r.field||r.score;
-      for(const value of [r.date,r.competition,r.district||"–",r.discipline,r.group,result,r.series||r.stations||"–"]){tr.append(text("td",value));}
+      for(const value of [r.date,r.competition,r.district||"–",r.discipline,r.group,result,r.series||r.stations||"–",filterValue(r,"badgeScore"),filterValue(r,"badgeSeries")]){tr.append(text("td",value));}
       const maxCell=document.createElement("td");
       if(r.type==="points"){
         const inp=document.createElement("input");inp.type="number";inp.min="1";inp.step="1";inp.inputMode="numeric";inp.placeholder="Saknas";inp.value=r.max;inp.setAttribute("aria-label","Maxpoäng "+r.competition+" "+r.group);
