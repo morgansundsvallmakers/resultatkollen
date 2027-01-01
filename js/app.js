@@ -154,6 +154,75 @@ const columns=[
   ["group","Grupp"],["result","Resultat"],["scope","Serier/stationer"],["max","Maxpoäng"],
   ["medal","Standardmedalj"],["level","Högsta fordring"],["reason","Bedömningsnotering"]
 ];
+const sortCollator=new Intl.Collator("sv",{numeric:true,sensitivity:"base"});
+const sortLevels={ingen:0,brons:1,silver:2,guld:3};
+let sortState={key:null,direction:1};
+function sortParts(row,key){
+  const value=String(filterValue(row,key)??"").trim();
+  if(!value||value==="–"||value==="-"||value==="Saknas"||(key==="level"&&row.result.level==="unknown"))return null;
+  if(key==="level")return [sortLevels[row.result.level]??value];
+  if(key==="medal"){
+    const rank=sortLevels[norm(value)];
+    return [rank??value];
+  }
+  if(["result","scope","max"].includes(key)){
+    const match=value.match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*p?$/i);
+    if(match)return [Number(match[1].replace(",",".")),Number(match[2]||0)];
+  }
+  return [value];
+}
+export function compareRows(a,b,key,direction=1){
+  const aa=sortParts(a,key),bb=sortParts(b,key);
+  if(!aa||!bb)return aa?-1:bb?1:0;
+  for(let i=0;i<Math.max(aa.length,bb.length);i++){
+    const x=aa[i]??0,y=bb[i]??0;
+    let c;
+    if(typeof x==="number"&&typeof y==="number")c=x-y;
+    else if(typeof x!==typeof y)c=typeof x==="number"?-1:1;
+    else c=sortCollator.compare(String(x),String(y));
+    if(c)return direction*c;
+  }
+  return 0;
+}
+function initSort(){
+  for(const th of document.querySelectorAll(".tablewrap thead tr:first-child th")){
+    const key=th.dataset.column; if(!key)continue;
+    const label=th.textContent,button=document.createElement("button"),arrow=document.createElement("span");
+    button.type="button";button.className="sort-trigger";button.dataset.sortKey=key;button.title="Sortera efter "+label;
+    button.append(document.createTextNode(label),arrow);arrow.className="sort-arrow";arrow.setAttribute("aria-hidden","true");th.replaceChildren(button);
+    button.addEventListener("click",()=>{
+      if(sortState.key!==key)sortState={key,direction:1};
+      else if(sortState.direction===1)sortState={key,direction:-1};
+      else sortState={key:null,direction:1};
+      applySort();
+    });
+  }
+  $("resetSort").addEventListener("click",()=>{sortState={key:null,direction:1};applySort();});
+  syncSort();
+}
+function syncSort(){
+  for(const button of document.querySelectorAll("[data-sort-key]")){
+    const active=button.dataset.sortKey===sortState.key;
+    button.parentElement.setAttribute("aria-sort",active?(sortState.direction===1?"ascending":"descending"):"none");
+    button.querySelector(".sort-arrow").textContent=active?(sortState.direction===1?"▲":"▼"):"↕";
+    button.classList.toggle("sorted",active);
+  }
+  const reset=$("resetSort");
+  reset.hidden=!sortState.key;
+  if(sortState.key){
+    const title=columns.find(([key])=>key===sortState.key)?.[1]||sortState.key;
+    reset.textContent=title+" "+(sortState.direction===1?"↑":"↓")+" · Återställ sortering";
+  }
+}
+function applySort(){
+  const {key,direction}=sortState;
+  const ordered=key?[...rowViews].sort((a,b)=>compareRows(a.row,b.row,key,direction)):rowViews;
+  const fragment=document.createDocumentFragment();
+  for(const {tr} of ordered)fragment.append(tr);
+  $("rows").append(fragment);
+  syncSort();
+}
+
 const hiddenColumns=new Set();
 let hasNames=false;
 const columnAvailable=key=>key!=="name"||hasNames;
@@ -279,7 +348,7 @@ function draw(){
   $("results").hidden=false;
   $("filename").textContent=current.file.name;
   $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
-  const table=$("rows");table.replaceChildren();rowViews=[];
+  const table=$("rows");table.replaceChildren();rowViews=[];sortState={key:null,direction:1};
   hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
   for(const sheet of current.sheets){
     for(const r of sheet.data){
@@ -292,13 +361,13 @@ function draw(){
         const inp=document.createElement("input");inp.type="number";inp.min="1";inp.step="1";inp.inputMode="numeric";inp.placeholder="Saknas";inp.value=r.max;inp.setAttribute("aria-label","Maxpoäng "+r.competition+" "+r.group);
         maxCell.append(inp);
         inp.addEventListener("input",()=>{r.max=inp.value;r.result=scoreResult(r);updateRow(tr,r);updateSummary();});
-        inp.addEventListener("change",()=>{refreshFilterOptions();applyFilters();});
+        inp.addEventListener("change",()=>{refreshFilterOptions();applyFilters();if(sortState.key)applySort();});
       }else maxCell.textContent="–";
       tr.append(maxCell,text("td",r.medal||"–","standard-medal"),text("td","","outcome"),text("td","","reason"));
       tagColumns(tr);updateRow(tr,r);table.append(tr);rowViews.push({row:r,tr});
     }
   }
-  syncColumns();refreshFilterOptions(true);applyFilters();
+  syncColumns();syncSort();refreshFilterOptions(true);applyFilters();
 }
 function updateRow(tr,r){
   const cell=tr.querySelector(".outcome");cell.replaceChildren(text("span",r.result.label,"pill "+r.result.level));
@@ -352,6 +421,7 @@ $("file").addEventListener("change",e=>select(e.target.files[0]));
 $("export").addEventListener("click",exportBook);
 initFilters();
 initColumns();
+initSort();
 $("clearFilters")?.addEventListener("click",()=>{refreshFilterOptions(true);applyFilters();});
 const drop=$("drop");drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
 drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
