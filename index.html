@@ -27,6 +27,9 @@
     tr:last-child td{border-bottom:0}td.reason{white-space:normal;min-width:160px;color:var(--muted);font-size:.83rem}input[type=number]{width:90px;padding:6px 8px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;font:inherit;color:#18354a;text-align:center}
     .filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem;color:var(--muted)}
     .filterbar button{background:white;color:var(--accent);border:1px solid #b5c6cf;min-height:34px;padding:5px 12px;font-size:.85rem}
+    .sort-trigger{appearance:none;display:inline-flex;align-items:center;gap:6px;min-height:0;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:inherit;white-space:nowrap}
+    .sort-trigger:hover,.sort-trigger.sorted{color:var(--accent)}.sort-arrow{font-size:.72rem;color:var(--muted);font-weight:400}.sort-trigger.sorted .sort-arrow{color:var(--accent);font-weight:700}
+    .filter-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .columns-picker{margin-top:12px;border:1px solid var(--line);border-radius:8px;background:#f7fafb;padding:8px 12px;color:#294657;font-size:.88rem}
     .columns-picker summary{cursor:pointer;font-weight:600;user-select:none}.columns-picker summary:focus-visible{outline:3px solid #6ab3d2;outline-offset:3px}
     .column-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 12px;margin:12px 0}
@@ -70,7 +73,7 @@
       <p class="notice">Poängfält kräver maximal möjlig poäng. Fyll i de uppgifter som saknas i tabellen. Vid export sparas de i kolumnen Maxpoäng.</p>
       <div class="filterbar">
         <div><span id="shown" aria-live="polite"></span> <span id="hiddenFilters" hidden></span></div>
-        <button id="clearFilters" type="button" disabled>Rensa filter</button>
+        <div class="filter-actions"><button id="resetSort" type="button" hidden>Återställ sortering</button><button id="clearFilters" type="button" disabled>Rensa filter</button></div>
       </div>
       <details class="columns-picker"><summary id="columnSummary">Visa kolumner</summary><div id="columnOptions" class="column-options"></div><button id="showAllColumns" type="button">Visa alla</button></details>
       <div class="tablewrap" tabindex="0" role="region" aria-label="Rullningsbar resultattabell">
@@ -90,10 +93,10 @@
           </tr></thead><tbody id="rows"></tbody></table>
         <p id="emptyResults" class="empty-results" hidden>Inga resultat matchar filtren.</p>
       </div>
-      <p class="notice">Filter och kolumnval påverkar bara förhandsvisningen. Excel-filen innehåller alltid alla resultat och originalkolumner.</p>
+      <p class="notice">Filter, sortering och kolumnval påverkar bara förhandsvisningen. Excel-filen innehåller alltid alla resultat och originalkolumner i ursprunglig ordning.</p>
     </section>
     <p class="privacy">Beräkningsregler från <a href="https://github.com/morgansundsvallmakers/markeskollen">Märkeskollen</a>. Bedömningen avser resultatnivå, inte automatiskt godkänt eller utdelat märke.</p>
   </main>
-  <script type="module" src="./js/app.js?v=columns1"></script>
+  <script type="module" src="./js/app.js?v=sort1"></script>
 </body>
 </html>
