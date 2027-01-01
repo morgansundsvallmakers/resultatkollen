@@ -14,6 +14,7 @@ const aliases={
   series:["antalserier","serier"],
   stations:["antalstationer","stationer"],
   max:["maxpoang","maximalpoang","maximalmojligpoang","maximaltmojligpoang","maxfaltpoang","maximalfaltpoang"],
+  medal:["standardmedalj","standardmedaljer","standardmedaljniva","stdmedalj","stdmed"],
   highest:["hogstafordring","hogstauppfylldafordring"],
   note:["anmarkning","notering","anteckning"],
 };
@@ -119,7 +120,7 @@ export async function loadBook(file){
       if(!get("discipline").trim()&&!get("group").trim())continue;
       const type=discipline(get("discipline"));
       if(!type&&!get("competition").trim()&&!get("group").trim())continue;
-      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),note:get("note")};
+      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),medal:get("medal").trim(),note:get("note")};
       item.result=scoreResult(item);data.push(item);
     }
     if(data.length){
@@ -248,7 +249,7 @@ function draw(){
         inp.addEventListener("input",()=>{r.max=inp.value;r.result=scoreResult(r);updateRow(tr,r);updateSummary();});
         inp.addEventListener("change",()=>{refreshFilterOptions();applyFilters();});
       }else maxCell.textContent="–";
-      tr.append(maxCell,text("td","","outcome"),text("td","","reason"));
+      tr.append(maxCell,text("td",r.medal||"–","standard-medal"),text("td","","outcome"),text("td","","reason"));
       updateRow(tr,r);table.append(tr);rowViews.push({row:r,tr});
     }
   }
