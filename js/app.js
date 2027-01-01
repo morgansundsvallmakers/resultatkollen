@@ -4,6 +4,7 @@ import {XlsxZip,children,first,descendants,parseXML,colNum,resolvePart,getCellVa
 const $=id=>document.getElementById(id);
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const aliases={
+  name:["namn","skytt","deltagare","skyttensnamn"],
   discipline:["gren","tavlingsform","disciplin"],
   group:["grupp","vapengrupp","vgrp","vpgr"],
   competition:["tavling","tavlingsnamn"],
@@ -117,7 +118,7 @@ export async function loadBook(file){
       if(!get("discipline").trim()&&!get("group").trim())continue;
       const type=discipline(get("discipline"));
       if(!type&&!get("competition").trim()&&!get("group").trim())continue;
-      const item={row,number,type,discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),note:get("note")};
+      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),note:get("note")};
       item.result=scoreResult(item);data.push(item);
     }
     if(data.length){
@@ -179,9 +180,12 @@ function draw(){
   $("filename").textContent=current.file.name;
   $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
   const table=$("rows");table.replaceChildren();rowViews=[];
+  const hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
+  for(const el of document.querySelectorAll("[data-name-column]"))el.hidden=!hasNames;
   for(const sheet of current.sheets){
     for(const r of sheet.data){
       const tr=document.createElement("tr");tr.dataset.row=r.number;
+      const nameCell=text("td",r.name);nameCell.hidden=!hasNames;tr.append(nameCell);
       const result=r.field||r.score;
       for(const value of [r.date,r.competition,r.discipline,r.group,result,r.series||r.stations||"–"]){tr.append(text("td",value));}
       const maxCell=document.createElement("td");
