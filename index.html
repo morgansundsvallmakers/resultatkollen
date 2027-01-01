@@ -21,7 +21,7 @@
     .pill{display:inline-block;border-radius:6px;padding:4px 8px;white-space:nowrap;font-size:.81rem;font-weight:600;background:#eff3f5}
     .pill.brons{background:#f5eadd;color:#76502e}.pill.silver{background:#e7ebf1;color:#40516c}.pill.guld{background:#fff0bd;color:#765700}.pill.unknown{background:#fff2df;color:#8d541a}
     .tablewrap{overflow:auto;margin-top:16px;border:1px solid var(--line);border-radius:9px}
-    table{border-collapse:collapse;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}td:nth-child(n+4):nth-child(-n+8),th:nth-child(n+4):nth-child(-n+8){text-align:center}
+    table{border-collapse:collapse;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}td:nth-child(n+5):nth-child(-n+9),th:nth-child(n+5):nth-child(-n+9){text-align:center}
     tr:last-child td{border-bottom:0}td.reason{white-space:normal;min-width:160px;color:var(--muted);font-size:.83rem}input[type=number]{width:90px;padding:6px 8px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;font:inherit;color:#18354a;text-align:center}
     .filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem;color:var(--muted)}
     .filterbar button{background:white;color:var(--accent);border:1px solid #b5c6cf;min-height:34px;padding:5px 12px;font-size:.85rem}
@@ -59,8 +59,9 @@
         <button id="clearFilters" type="button" disabled>Rensa filter</button>
       </div>
       <div class="tablewrap">
-        <table><thead><tr><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
+        <table><thead><tr><th data-name-column hidden>Namn</th><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
           <tr class="filters">
+            <th data-name-column hidden><select data-filter="name" aria-label="Filtrera namn"></select></th>
             <th><select data-filter="date" aria-label="Filtrera datum"></select></th>
             <th><select data-filter="competition" aria-label="Filtrera tävling"></select></th>
             <th><select data-filter="discipline" aria-label="Filtrera gren"></select></th>
