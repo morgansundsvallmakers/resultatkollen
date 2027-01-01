@@ -23,6 +23,7 @@
     .tablewrap{overflow:auto;max-height:min(65vh,720px);margin-top:16px;border:1px solid var(--line);border-radius:9px;scrollbar-gutter:stable}
     .tablewrap:focus-visible{outline:3px solid #6ab3d2;outline-offset:2px}.tablewrap thead{position:sticky;top:0;z-index:2}
     table{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}td:nth-child(n+5):nth-child(-n+9),th:nth-child(n+5):nth-child(-n+9){text-align:center}
+    .standard-medal,th:has(> select[data-filter="medal"]){text-align:center}
     tr:last-child td{border-bottom:0}td.reason{white-space:normal;min-width:160px;color:var(--muted);font-size:.83rem}input[type=number]{width:90px;padding:6px 8px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;font:inherit;color:#18354a;text-align:center}
     .filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem;color:var(--muted)}
     .filterbar button{background:white;color:var(--accent);border:1px solid #b5c6cf;min-height:34px;padding:5px 12px;font-size:.85rem}
@@ -66,7 +67,7 @@
         <button id="clearFilters" type="button" disabled>Rensa filter</button>
       </div>
       <div class="tablewrap" tabindex="0" role="region" aria-label="Rullningsbar resultattabell">
-        <table><thead><tr><th data-name-column hidden>Namn</th><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
+        <table><thead><tr><th data-name-column hidden>Namn</th><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Standardmedalj</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
           <tr class="filters">
             <th data-name-column hidden><select data-filter="name" aria-label="Filtrera namn"></select></th>
             <th><select data-filter="date" aria-label="Filtrera datum"></select></th>
@@ -76,6 +77,7 @@
             <th><select data-filter="result" aria-label="Filtrera resultat"></select></th>
             <th><select data-filter="scope" aria-label="Filtrera serier eller stationer"></select></th>
             <th><select data-filter="max" aria-label="Filtrera maxpoäng"></select></th>
+            <th><select data-filter="medal" aria-label="Filtrera standardmedalj"></select></th>
             <th><select data-filter="level" aria-label="Filtrera högsta fordring"></select></th>
             <th><select data-filter="reason" aria-label="Filtrera bedömningsnotering"></select></th>
           </tr></thead><tbody id="rows"></tbody></table>
@@ -85,6 +87,6 @@
     </section>
     <p class="privacy">Beräkningsregler från <a href="https://github.com/morgansundsvallmakers/markeskollen">Märkeskollen</a>. Bedömningen avser resultatnivå, inte automatiskt godkänt eller utdelat märke.</p>
   </main>
-  <script type="module" src="./js/app.js?v=ao1"></script>
+  <script type="module" src="./js/app.js?v=medal1"></script>
 </body>
 </html>
