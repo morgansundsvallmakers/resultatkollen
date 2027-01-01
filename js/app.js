@@ -17,6 +17,7 @@ const aliases={
   note:["anmarkning","notering","anteckning"],
 };
 let current=null,loadToken=0;
+let rowViews=[];
 function toInt(value,allowP=false){
   const n=String(value??"").trim();
   if(!(allowP?/^\d+\s*p?$/i.test(n):/^\d+$/.test(n)))return null;
@@ -129,18 +130,55 @@ export async function loadBook(file){
 }
 const labels={ingen:"Ingen nivå",brons:"Brons",silver:"Silver",guld:"Guld",unknown:"Kan inte bedömas"};
 function text(tag,value,className=""){const el=document.createElement(tag);el.textContent=value;if(className)el.className=className;return el;}
+export function filterValue(r,key){
+  switch(key){
+    case "result":return r.field||r.score;
+    case "scope":return r.series||r.stations||"–";
+    case "max":return r.type==="points"?(r.max||"Saknas"):"–";
+    case "level":return r.result.label;
+    case "reason":return r.result.reason||"";
+    default:return String(r[key]??"");
+  }
+}
+export function matchesFilters(r,filters){
+  return Object.entries(filters).every(([key,value])=>!value||"v:"+filterValue(r,key)===value);
+}
+const filterControls=()=>Array.from(document.querySelectorAll("select[data-filter]"));
+function refreshFilterOptions(reset=false){
+  for(const select of filterControls()){
+    const key=select.dataset.filter,selected=reset?"":select.value;
+    const values=[...new Set(rowViews.map(({row})=>filterValue(row,key)))];
+    if(selected.startsWith("v:")&&!values.includes(selected.slice(2)))values.push(selected.slice(2));
+    values.sort((a,b)=>a.localeCompare(b,"sv",{numeric:true,sensitivity:"base"}));
+    const all=document.createElement("option");all.value="";all.textContent="Alla";
+    const options=values.map(value=>{const option=document.createElement("option");option.value="v:"+value;option.textContent=value||"(Tomt)";return option;});
+    select.replaceChildren(all,...options);select.value=selected;
+    select.classList.toggle("filtered",Boolean(select.value));
+  }
+}
+function applyFilters(){
+  const controls=filterControls();
+  const filters=Object.fromEntries(controls.map(s=>[s.dataset.filter,s.value]));
+  for(const {row,tr} of rowViews)tr.hidden=!matchesFilters(row,filters);
+  for(const s of controls)s.classList.toggle("filtered",Boolean(s.value));
+  if($("clearFilters"))$("clearFilters").disabled=!controls.some(s=>s.value);
+  updateSummary();
+}
 function updateSummary(){
   const counts={ingen:0,brons:0,silver:0,guld:0,unknown:0};
-  for(const s of current.sheets)for(const r of s.data)counts[r.result.level]++;
-  $("total").textContent=String(Object.values(counts).reduce((a,b)=>a+b,0));
+  const visible=rowViews.filter(({tr})=>!tr.hidden);
+  for(const {row} of visible)counts[row.result.level]++;
+  $("total").textContent=String(visible.length);
+  if($("shown"))$("shown").textContent="Visar "+visible.length+" av "+rowViews.length+" resultat";
+  if($("emptyResults"))$("emptyResults").hidden=visible.length!==0;
   $("summary").replaceChildren(...Object.entries(counts).map(([k,v])=>{const box=text("div","", "stat");box.append(text("strong",String(v),"number "+k),text("span",labels[k]));return box;}));
-  $("missing").textContent=counts.unknown?counts.unknown+" resultat kan inte bedömas med nuvarande uppgifter.":"Alla resultat kan bedömas.";
+  $("missing").textContent=!visible.length?"":counts.unknown?counts.unknown+" visade resultat kan inte bedömas med nuvarande uppgifter.":"Alla visade resultat kan bedömas.";
 }
 function draw(){
   $("results").hidden=false;
   $("filename").textContent=current.file.name;
   $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
-  const table=$("rows");table.replaceChildren();
+  const table=$("rows");table.replaceChildren();rowViews=[];
   for(const sheet of current.sheets){
     for(const r of sheet.data){
       const tr=document.createElement("tr");tr.dataset.row=r.number;
@@ -151,12 +189,13 @@ function draw(){
         const inp=document.createElement("input");inp.type="number";inp.min="1";inp.step="1";inp.inputMode="numeric";inp.placeholder="Saknas";inp.value=r.max;inp.setAttribute("aria-label","Maxpoäng "+r.competition+" "+r.group);
         maxCell.append(inp);
         inp.addEventListener("input",()=>{r.max=inp.value;r.result=scoreResult(r);updateRow(tr,r);updateSummary();});
+        inp.addEventListener("change",()=>{refreshFilterOptions();applyFilters();});
       }else maxCell.textContent="–";
       tr.append(maxCell,text("td","","outcome"),text("td","","reason"));
-      updateRow(tr,r);table.append(tr);
+      updateRow(tr,r);table.append(tr);rowViews.push({row:r,tr});
     }
   }
-  updateSummary();
+  refreshFilterOptions(true);applyFilters();
 }
 function updateRow(tr,r){
   const cell=tr.querySelector(".outcome");cell.replaceChildren(text("span",r.result.label,"pill "+r.result.level));
@@ -208,6 +247,8 @@ function exportBook(){
 if(typeof document!=="undefined"){
 $("file").addEventListener("change",e=>select(e.target.files[0]));
 $("export").addEventListener("click",exportBook);
+for(const select of filterControls())select.addEventListener("change",applyFilters);
+$("clearFilters")?.addEventListener("click",()=>{refreshFilterOptions(true);applyFilters();});
 const drop=$("drop");drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
 drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
 drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("drag");select(e.dataTransfer.files[0]);});
