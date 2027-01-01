@@ -294,6 +294,8 @@ export const precisionBadge = {
     seriesCounts: [
         6,
         7,
+        8,
+        9,
         10
     ],
     thresholds: {
@@ -351,3 +353,16 @@ export const precisionBadge = {
     }
 };
 
+
+// För 8 och 9 serier: skala tioseriegränsen och avrunda uppåt till heltal.
+for (const group of precisionBadge.weaponGroups) {
+  const thresholds = precisionBadge.thresholds[group];
+  const ten = thresholds[10];
+  for (const count of [8, 9]) {
+    thresholds[count] = {
+      brons: Math.ceil(ten.brons * count / 10),
+      silver: Math.ceil(ten.silver * count / 10),
+      guld: Math.ceil(ten.guld * count / 10),
+    };
+  }
+}
