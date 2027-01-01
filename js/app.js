@@ -8,6 +8,7 @@ const aliases={
   discipline:["gren","tavlingsform","disciplin"],
   group:["grupp","vapengrupp","vgrp","vpgr"],
   competition:["tavling","tavlingsnamn"],
+  district:["arrangorskrets","krets","tavlingskrets"],
   date:["datum","tavlingsdatum"],
   score:["poang","totalpoang"],
   field:["faltresultat","faltpoang","traffar","resultatfalt"],
@@ -120,7 +121,7 @@ export async function loadBook(file){
       if(!get("discipline").trim()&&!get("group").trim())continue;
       const type=discipline(get("discipline"));
       if(!type&&!get("competition").trim()&&!get("group").trim())continue;
-      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),medal:get("medal").trim(),note:get("note")};
+      const item={row,number,type,name:get("name").trim(),discipline:get("discipline"),group:get("group"),competition:get("competition"),district:get("district").trim(),date:formatDate(get("date"),date1904),score:get("score"),field:get("field"),series:get("series"),stations:get("stations"),max:get("max"),medal:get("medal").trim(),note:get("note")};
       item.result=scoreResult(item);data.push(item);
     }
     if(data.length){
@@ -150,7 +151,7 @@ export function matchesFilters(r,filters){
   });
 }
 const columns=[
-  ["name","Namn"],["date","Datum"],["competition","Tävling"],["discipline","Gren"],
+  ["name","Namn"],["date","Datum"],["competition","Tävling"],["district","Arrangörskrets"],["discipline","Gren"],
   ["group","Grupp"],["result","Resultat"],["scope","Serier/stationer"],["max","Maxpoäng"],
   ["medal","Standardmedalj"],["level","Högsta fordring"],["reason","Bedömningsnotering"]
 ];
@@ -224,8 +225,8 @@ function applySort(){
 }
 
 const hiddenColumns=new Set();
-let hasNames=false;
-const columnAvailable=key=>key!=="name"||hasNames;
+let hasNames=false,hasDistricts=false;
+const columnAvailable=key=>key==="name"?hasNames:key==="district"?hasDistricts:true;
 const columnVisible=key=>columnAvailable(key)&&!hiddenColumns.has(key);
 function tagColumns(row){
   Array.from(row.cells).forEach((cell,i)=>{if(columns[i])cell.dataset.column=columns[i][0];});
@@ -350,12 +351,13 @@ function draw(){
   $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
   const table=$("rows");table.replaceChildren();rowViews=[];sortState={key:null,direction:1};
   hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
+  hasDistricts=current.sheets.some(s=>Boolean(s.map.district));
   for(const sheet of current.sheets){
     for(const r of sheet.data){
       const tr=document.createElement("tr");tr.dataset.row=r.number;
       const nameCell=text("td",r.name);nameCell.hidden=!hasNames;tr.append(nameCell);
       const result=r.field||r.score;
-      for(const value of [r.date,r.competition,r.discipline,r.group,result,r.series||r.stations||"–"]){tr.append(text("td",value));}
+      for(const value of [r.date,r.competition,r.district||"–",r.discipline,r.group,result,r.series||r.stations||"–"]){tr.append(text("td",value));}
       const maxCell=document.createElement("td");
       if(r.type==="points"){
         const inp=document.createElement("input");inp.type="number";inp.min="1";inp.step="1";inp.inputMode="numeric";inp.placeholder="Saknas";inp.value=r.max;inp.setAttribute("aria-label","Maxpoäng "+r.competition+" "+r.group);
