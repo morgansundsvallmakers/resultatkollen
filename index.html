@@ -23,6 +23,12 @@
     .tablewrap{overflow:auto;margin-top:16px;border:1px solid var(--line);border-radius:9px}
     table{border-collapse:collapse;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}td:nth-child(n+4):nth-child(-n+8),th:nth-child(n+4):nth-child(-n+8){text-align:center}
     tr:last-child td{border-bottom:0}td.reason{white-space:normal;min-width:160px;color:var(--muted);font-size:.83rem}input[type=number]{width:90px;padding:6px 8px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;font:inherit;color:#18354a;text-align:center}
+    .filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem;color:var(--muted)}
+    .filterbar button{background:white;color:var(--accent);border:1px solid #b5c6cf;min-height:34px;padding:5px 12px;font-size:.85rem}
+    .filters th{padding:5px 8px 8px;background:#f0f5f7;vertical-align:top}
+    .filters select{max-width:145px;width:100%;min-width:74px;padding:6px 23px 6px 7px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;color:#294657;font:inherit;font-weight:400;text-overflow:ellipsis}
+    .filters select.filtered{border-color:var(--accent);background:#e2eef5;color:#18354a;font-weight:600}
+    .filters select:focus-visible{outline:3px solid #6ab3d2;outline-offset:2px}.empty-results{padding:22px;text-align:center;color:var(--muted)}
     .notice{font-size:.88rem;color:#607682;margin-top:13px}.privacy{margin-top:16px;font-size:.85rem;color:var(--muted)}[hidden]{display:none!important}
     @media(max-width:680px){main{padding:18px 12px}.panel{padding:16px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:16px}header span{font-size:.74rem}.drop{padding:16px}.heading button{width:100%}}
   </style>
@@ -48,9 +54,26 @@
       <div class="summary" id="summary"></div>
       <p id="missing" class="muted"></p>
       <p class="notice">Poängfält kräver maximal möjlig poäng. Fyll i de uppgifter som saknas i tabellen. Vid export sparas de i kolumnen Maxpoäng.</p>
-      <div class="tablewrap">
-        <table><thead><tr><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="filterbar">
+        <span id="shown" aria-live="polite"></span>
+        <button id="clearFilters" type="button" disabled>Rensa filter</button>
       </div>
+      <div class="tablewrap">
+        <table><thead><tr><th>Datum</th><th>Tävling</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
+          <tr class="filters">
+            <th><select data-filter="date" aria-label="Filtrera datum"></select></th>
+            <th><select data-filter="competition" aria-label="Filtrera tävling"></select></th>
+            <th><select data-filter="discipline" aria-label="Filtrera gren"></select></th>
+            <th><select data-filter="group" aria-label="Filtrera grupp"></select></th>
+            <th><select data-filter="result" aria-label="Filtrera resultat"></select></th>
+            <th><select data-filter="scope" aria-label="Filtrera serier eller stationer"></select></th>
+            <th><select data-filter="max" aria-label="Filtrera maxpoäng"></select></th>
+            <th><select data-filter="level" aria-label="Filtrera högsta fordring"></select></th>
+            <th><select data-filter="reason" aria-label="Filtrera bedömningsnotering"></select></th>
+          </tr></thead><tbody id="rows"></tbody></table>
+        <p id="emptyResults" class="empty-results" hidden>Inga resultat matchar filtren.</p>
+      </div>
+      <p class="notice">Filtren påverkar bara förhandsvisningen. Excel-filen innehåller alltid alla resultat.</p>
     </section>
     <p class="privacy">Beräkningsregler från <a href="https://github.com/morgansundsvallmakers/markeskollen">Märkeskollen</a>. Bedömningen avser resultatnivå, inte automatiskt godkänt eller utdelat märke.</p>
   </main>
