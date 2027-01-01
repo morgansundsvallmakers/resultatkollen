@@ -149,6 +149,52 @@ export function matchesFilters(r,filters){
     return Array.isArray(values)?(!values.length||values.includes(value)):(!values||values===value);
   });
 }
+const columns=[
+  ["name","Namn"],["date","Datum"],["competition","Tävling"],["discipline","Gren"],
+  ["group","Grupp"],["result","Resultat"],["scope","Serier/stationer"],["max","Maxpoäng"],
+  ["medal","Standardmedalj"],["level","Högsta fordring"],["reason","Bedömningsnotering"]
+];
+const hiddenColumns=new Set();
+let hasNames=false;
+const columnAvailable=key=>key!=="name"||hasNames;
+const columnVisible=key=>columnAvailable(key)&&!hiddenColumns.has(key);
+function tagColumns(row){
+  Array.from(row.cells).forEach((cell,i)=>{if(columns[i])cell.dataset.column=columns[i][0];});
+}
+function initColumns(){
+  for(const row of document.querySelectorAll(".tablewrap thead tr"))tagColumns(row);
+  const options=$("columnOptions");
+  if(!options)return;
+  for(const [key,title] of columns){
+    const label=document.createElement("label"),input=document.createElement("input");
+    input.type="checkbox";input.value=key;input.checked=true;
+    label.dataset.columnChoice=key;label.append(input,document.createTextNode(title));options.append(label);
+    input.addEventListener("change",()=>{
+      if(input.checked)hiddenColumns.delete(key);else hiddenColumns.add(key);
+      syncColumns();
+    });
+  }
+  $("showAllColumns").addEventListener("click",()=>{hiddenColumns.clear();syncColumns();});
+}
+function updateHiddenFilters(){
+  const count=filterControls().filter(w=>w.selected.size&&!columnVisible(w.key)).length;
+  const note=$("hiddenFilters");
+  if(note){note.hidden=!count;note.textContent=count===1?"1 aktivt filter i en dold kolumn":count+" aktiva filter i dolda kolumner";}
+}
+function syncColumns(){
+  if(!columns.some(([key])=>columnVisible(key)))hiddenColumns.delete("result");
+  const visibleCount=columns.filter(([key])=>columnVisible(key)).length;
+  for(const cell of document.querySelectorAll(".tablewrap [data-column]"))cell.hidden=!columnVisible(cell.dataset.column);
+  for(const label of document.querySelectorAll("[data-column-choice]")){
+    const key=label.dataset.columnChoice,input=label.querySelector("input");
+    label.hidden=!columnAvailable(key);input.checked=columnVisible(key);
+    input.disabled=visibleCount===1&&input.checked;
+  }
+  const total=columns.filter(([key])=>columnAvailable(key)).length;
+  if($("columnSummary"))$("columnSummary").textContent="Visa kolumner ("+visibleCount+"/"+total+")";
+  updateHiddenFilters();
+}
+
 const filterWidgets=[];
 const filterControls=()=>filterWidgets;
 function positionFilter(widget){
@@ -217,7 +263,7 @@ function applyFilters(){
   const filters=Object.fromEntries(controls.map(w=>[w.key,[...w.selected]]));
   for(const {row,tr} of rowViews)tr.hidden=!matchesFilters(row,filters);
   if($("clearFilters"))$("clearFilters").disabled=!controls.some(w=>w.selected.size);
-  updateSummary();
+  updateHiddenFilters();updateSummary();
 }
 function updateSummary(){
   const counts={ingen:0,brons:0,silver:0,guld:0,unknown:0};
@@ -234,8 +280,7 @@ function draw(){
   $("filename").textContent=current.file.name;
   $("sheetInfo").textContent=current.sheets.map(s=>s.name).join(", ");
   const table=$("rows");table.replaceChildren();rowViews=[];
-  const hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
-  for(const el of document.querySelectorAll("[data-name-column]"))el.hidden=!hasNames;
+  hasNames=current.sheets.some(s=>s.data.some(r=>r.name));
   for(const sheet of current.sheets){
     for(const r of sheet.data){
       const tr=document.createElement("tr");tr.dataset.row=r.number;
@@ -250,10 +295,10 @@ function draw(){
         inp.addEventListener("change",()=>{refreshFilterOptions();applyFilters();});
       }else maxCell.textContent="–";
       tr.append(maxCell,text("td",r.medal||"–","standard-medal"),text("td","","outcome"),text("td","","reason"));
-      updateRow(tr,r);table.append(tr);rowViews.push({row:r,tr});
+      tagColumns(tr);updateRow(tr,r);table.append(tr);rowViews.push({row:r,tr});
     }
   }
-  refreshFilterOptions(true);applyFilters();
+  syncColumns();refreshFilterOptions(true);applyFilters();
 }
 function updateRow(tr,r){
   const cell=tr.querySelector(".outcome");cell.replaceChildren(text("span",r.result.label,"pill "+r.result.level));
@@ -306,6 +351,7 @@ if(typeof document!=="undefined"){
 $("file").addEventListener("change",e=>select(e.target.files[0]));
 $("export").addEventListener("click",exportBook);
 initFilters();
+initColumns();
 $("clearFilters")?.addEventListener("click",()=>{refreshFilterOptions(true);applyFilters();});
 const drop=$("drop");drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
 drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
