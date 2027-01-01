@@ -22,7 +22,7 @@
     .pill.brons{background:#f5eadd;color:#76502e}.pill.silver{background:#e7ebf1;color:#40516c}.pill.guld{background:#fff0bd;color:#765700}.pill.unknown{background:#fff2df;color:#8d541a}
     .tablewrap{overflow:auto;max-height:min(65vh,720px);margin-top:16px;border:1px solid var(--line);border-radius:9px;scrollbar-gutter:stable}
     .tablewrap:focus-visible{outline:3px solid #6ab3d2;outline-offset:2px}.tablewrap thead{position:sticky;top:0;z-index:2}
-    table{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}[data-column="district"],[data-column="group"],[data-column="result"],[data-column="scope"],[data-column="max"],[data-column="medal"],[data-column="level"]{text-align:center}
+    table{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e8eef1}th{background:#eaf1f5;color:#294657;font-weight:650}tbody tr:nth-child(even){background:#f8fafb}[data-column="district"],[data-column="group"],[data-column="result"],[data-column="scope"],[data-column="badgeScore"],[data-column="badgeSeries"],[data-column="max"],[data-column="medal"],[data-column="level"]{text-align:center}
     .standard-medal,th:has(> select[data-filter="medal"]){text-align:center}
     tr:last-child td{border-bottom:0}td.reason{white-space:normal;min-width:160px;color:var(--muted);font-size:.83rem}input[type=number]{width:90px;padding:6px 8px;border:1px solid #b5c6cf;border-radius:6px;background:#fff;font:inherit;color:#18354a;text-align:center}
     .filterbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem;color:var(--muted)}
@@ -70,14 +70,14 @@
       </div>
       <div class="summary" id="summary"></div>
       <p id="missing" class="muted"></p>
-      <p class="notice">Poängfält kräver maximal möjlig poäng. Fyll i de uppgifter som saknas i tabellen. Vid export sparas de i kolumnen Maxpoäng.</p>
+      <p class="notice">Poängfält kräver maximal möjlig poäng. Fyll i de uppgifter som saknas i tabellen. Vid export sparas de i kolumnen Maxpoäng. Vid precision används märkesgrundande poäng och antal serier om delresultat anges; annars bedöms ordinarie resultat.</p>
       <div class="filterbar">
         <div><span id="shown" aria-live="polite"></span> <span id="hiddenFilters" hidden></span></div>
         <div class="filter-actions"><button id="resetSort" type="button" hidden>Återställ sortering</button><button id="clearFilters" type="button" disabled>Rensa filter</button></div>
       </div>
       <details class="columns-picker"><summary id="columnSummary">Visa kolumner</summary><div id="columnOptions" class="column-options"></div><button id="showAllColumns" type="button">Visa alla</button></details>
       <div class="tablewrap" tabindex="0" role="region" aria-label="Rullningsbar resultattabell">
-        <table><thead><tr><th data-name-column hidden>Namn</th><th>Datum</th><th>Tävling</th><th hidden>Arrangörskrets</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Maxpoäng</th><th>Standardmedalj</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
+        <table><thead><tr><th data-name-column hidden>Namn</th><th>Datum</th><th>Tävling</th><th hidden>Arrangörskrets</th><th>Gren</th><th>Grupp</th><th>Resultat</th><th>Serier/stationer</th><th>Märkesgrundande poäng</th><th>Märkesgrundande antal serier</th><th>Maxpoäng</th><th>Standardmedalj</th><th>Högsta fordring</th><th>Bedömningsnotering</th></tr>
           <tr class="filters">
             <th data-name-column hidden><select data-filter="name" aria-label="Filtrera namn"></select></th>
             <th><select data-filter="date" aria-label="Filtrera datum"></select></th>
@@ -87,6 +87,8 @@
             <th><select data-filter="group" aria-label="Filtrera grupp"></select></th>
             <th><select data-filter="result" aria-label="Filtrera resultat"></select></th>
             <th><select data-filter="scope" aria-label="Filtrera serier eller stationer"></select></th>
+            <th><select data-filter="badgeScore" aria-label="Filtrera märkesgrundande poäng"></select></th>
+            <th><select data-filter="badgeSeries" aria-label="Filtrera märkesgrundande antal serier"></select></th>
             <th><select data-filter="max" aria-label="Filtrera maxpoäng"></select></th>
             <th><select data-filter="medal" aria-label="Filtrera standardmedalj"></select></th>
             <th><select data-filter="level" aria-label="Filtrera högsta fordring"></select></th>
@@ -98,6 +100,6 @@
     </section>
     <p class="privacy">Beräkningsregler från <a href="https://github.com/morgansundsvallmakers/markeskollen">Märkeskollen</a>. Bedömningen avser resultatnivå, inte automatiskt godkänt eller utdelat märke.</p>
   </main>
-  <script type="module" src="./js/app.js?v=district1"></script>
+  <script type="module" src="./js/app.js?v=badge-scope1"></script>
 </body>
 </html>
